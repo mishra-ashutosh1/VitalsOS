@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/dashboardview.tsx","./src/components/dietview.tsx","./src/components/exerciseview.tsx","./src/components/quickaddmodal.tsx","./src/components/todayhero.tsx","./src/components/weeklyfocus.tsx","./src/hooks/useindexeddb.ts","./src/hooks/usetheme.ts","./src/utils/format.ts"],"version":"5.9.3"}
