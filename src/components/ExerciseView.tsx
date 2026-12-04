@@ -5,6 +5,7 @@ import { formatNumber } from '../utils/format';
 interface ExerciseViewProps {
   exercises: ExerciseEntry[];
   onAddExercise: (entry: Omit<ExerciseEntry, 'id'>) => void;
+  onUpdateExercise: (entry: ExerciseEntry) => void;
   onRemoveExercise: (id: string) => void;
 }
 
@@ -17,12 +18,14 @@ const EXERCISE_PRESETS: Array<{ label: string; name: string; minutes: number; ty
   { label: '+ 25m HIIT / Cardio', name: 'Cardio session', minutes: 25, type: 'Cardio', burn: 240 },
 ];
 
-export function ExerciseView({ exercises, onAddExercise, onRemoveExercise }: ExerciseViewProps) {
+export function ExerciseView({ exercises, onAddExercise, onUpdateExercise, onRemoveExercise }: ExerciseViewProps) {
   const [selectedWorkout, setSelectedWorkout] = useState<WorkoutType>('Strength');
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState('45');
   const [burn, setBurn] = useState('');
   const [intensity, setIntensity] = useState<IntensityType>('Moderate');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<ExerciseEntry | null>(null);
 
   const totalMinutes = exercises.reduce((sum, x) => sum + Number(x.minutes || 0), 0);
 
@@ -183,29 +186,118 @@ export function ExerciseView({ exercises, onAddExercise, onRemoveExercise }: Exe
           {!exercises.length ? (
             <div className="empty">No workouts logged for this day. Add your gym session, cardio, or walk.</div>
           ) : (
-            exercises.map((item) => (
-              <article key={item.id} className="item">
-                <div>
-                  <div className="inline" style={{ marginBottom: '0.35rem' }}>
-                    <span className="pill">{item.type}</span>
-                    <span className="pill">{item.intensity}</span>
+            exercises.map((item) =>
+              editingId === item.id && editDraft ? (
+                <article key={item.id} className="item" style={{ gridTemplateColumns: '1fr' }}>
+                  <div className="form-grid">
+                    <div>
+                      <label htmlFor={`editExName-${item.id}`}>Session</label>
+                      <input
+                        id={`editExName-${item.id}`}
+                        type="text"
+                        value={editDraft.name}
+                        onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`editExType-${item.id}`}>Type</label>
+                      <select
+                        id={`editExType-${item.id}`}
+                        value={editDraft.type}
+                        onChange={(e) => setEditDraft({ ...editDraft, type: e.target.value as WorkoutType })}
+                      >
+                        {WORKOUT_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={`editExMin-${item.id}`}>Minutes</label>
+                      <input
+                        id={`editExMin-${item.id}`}
+                        type="number"
+                        min={1}
+                        value={editDraft.minutes}
+                        onChange={(e) => setEditDraft({ ...editDraft, minutes: Math.max(1, Number(e.target.value || 1)) })}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`editExBurn-${item.id}`}>Burn (kcal)</label>
+                      <input
+                        id={`editExBurn-${item.id}`}
+                        type="number"
+                        min={0}
+                        value={editDraft.burn}
+                        onChange={(e) => setEditDraft({ ...editDraft, burn: Math.max(0, Number(e.target.value || 0)) })}
+                      />
+                    </div>
                   </div>
-                  <h4>{item.name}</h4>
-                  <p>
-                    {formatNumber(item.minutes)} minutes
-                    {item.burn ? ` · ${formatNumber(item.burn)} kcal burn` : ''}
-                  </p>
-                </div>
-                <button
-                  className="btn btn-danger"
-                  style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
-                  type="button"
-                  onClick={() => onRemoveExercise(item.id)}
-                >
-                  Delete
-                </button>
-              </article>
-            ))
+                  <div className="actions" style={{ marginTop: '0.5rem' }}>
+                    <button
+                      className="btn btn-primary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        if (!editDraft.name.trim()) return;
+                        onUpdateExercise({ ...editDraft, name: editDraft.name.trim() });
+                        setEditingId(null);
+                        setEditDraft(null);
+                      }}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditDraft(null);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </article>
+              ) : (
+                <article key={item.id} className="item">
+                  <div>
+                    <div className="inline" style={{ marginBottom: '0.35rem' }}>
+                      <span className="pill">{item.type}</span>
+                      <span className="pill">{item.intensity}</span>
+                    </div>
+                    <h4>{item.name}</h4>
+                    <p>
+                      {formatNumber(item.minutes)} minutes
+                      {item.burn ? ` · ${formatNumber(item.burn)} kcal burn` : ''}
+                    </p>
+                  </div>
+                  <div className="inline">
+                    <button
+                      className="btn btn-secondary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        setEditingId(item.id);
+                        setEditDraft(item);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-danger"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => onRemoveExercise(item.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              )
+            )
           )}
         </div>
       </article>

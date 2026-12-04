@@ -1,4 +1,4 @@
-export type MealType = 'Breakfast' | 'Lunch' | 'Dinner';
+export type MealType = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
 export type WorkoutType = 'Strength' | 'Cardio' | 'Walk';
 export type IntensityType = 'Easy' | 'Moderate' | 'Hard';
 export type ActiveView = 'dashboard' | 'diet' | 'exercise';

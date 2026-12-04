@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ExerciseEntry, FoodEntry } from '../types';
+import { currentTimeValue } from '../utils/format';
 
 interface QuickAddModalProps {
   open: boolean;
@@ -55,11 +56,11 @@ export function QuickAddModal({
             type="button"
             onClick={() => {
               onQuickAddFood({
-                meal: 'Breakfast',
+                meal: 'Snack',
                 name: 'Whey protein',
                 calories: 120,
                 protein: 24,
-                time: '',
+                time: currentTimeValue(),
               });
               onClose();
             }}

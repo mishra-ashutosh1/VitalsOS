@@ -7,8 +7,8 @@ import { TodayHero } from './components/TodayHero';
 import { WeeklyFocus } from './components/WeeklyFocus';
 import { useIndexedDb } from './hooks/useIndexedDb';
 import { useTheme } from './hooks/useTheme';
-import type { ActiveView, ExerciseEntry, FoodEntry } from './types';
-import { createId, shiftDate, toDateInputValue } from './utils/format';
+import type { ActiveView, DayRecord, ExerciseEntry, FoodEntry, GlobalSettings } from './types';
+import { createId, currentTimeValue, shiftDate, toDateInputValue } from './utils/format';
 
 export function App() {
   const { theme, toggleTheme } = useTheme();
@@ -18,7 +18,7 @@ export function App() {
   const [toast, setToast] = useState('');
   const toastTimerRef = useRef<number | null>(null);
 
-  const { settings, saveSettings, currentDay, saveDay, allDays } = useIndexedDb(currentDate);
+  const { ready, settings, saveSettings, currentDay, saveDay, importAllDays, allDays } = useIndexedDb(currentDate);
 
   useEffect(() => {
     return () => {
@@ -43,7 +43,8 @@ export function App() {
     const calories = currentDay.foods.reduce((sum, f) => sum + Number(f.calories || 0), 0);
     const protein = currentDay.foods.reduce((sum, f) => sum + Number(f.protein || 0), 0);
     const minutes = currentDay.exercises.reduce((sum, x) => sum + Number(x.minutes || 0), 0);
-    return { calories, protein, minutes };
+    const burn = currentDay.exercises.reduce((sum, x) => sum + Number(x.burn || 0), 0);
+    return { calories, protein, minutes, burn };
   }, [currentDay]);
 
   const persistDay = (nextDay: typeof currentDay, toastMsg?: string) => {
@@ -71,6 +72,16 @@ export function App() {
     });
   };
 
+  const handleUpdateFood = (updated: FoodEntry) => {
+    persistDay(
+      {
+        ...currentDay,
+        foods: currentDay.foods.map((f) => (f.id === updated.id ? updated : f)),
+      },
+      `✓ Updated ${updated.name}`
+    );
+  };
+
   const handleAddExercise = (entry: Omit<ExerciseEntry, 'id'>) => {
     const nextExercise: ExerciseEntry = { ...entry, id: createId('ex') };
     persistDay(
@@ -87,6 +98,16 @@ export function App() {
       ...currentDay,
       exercises: currentDay.exercises.filter((x) => x.id !== id),
     });
+  };
+
+  const handleUpdateExercise = (updated: ExerciseEntry) => {
+    persistDay(
+      {
+        ...currentDay,
+        exercises: currentDay.exercises.map((x) => (x.id === updated.id ? updated : x)),
+      },
+      `✓ Updated ${updated.name}`
+    );
   };
 
   const handleSaveSteps = (steps: number) => {
@@ -119,10 +140,18 @@ export function App() {
   };
 
   const handleExportJson = () => {
+    let weeklyFocus: unknown = null;
+    try {
+      const rawFocus = localStorage.getItem('activeday_weekly_focus_v1');
+      if (rawFocus) weeklyFocus = JSON.parse(rawFocus);
+    } catch {
+      // ignore
+    }
     const payload = {
       exportedAt: new Date().toISOString(),
       currentDate,
       settings,
+      weeklyFocus,
       currentDay,
       allDays,
     };
@@ -134,6 +163,37 @@ export function App() {
     a.click();
     URL.revokeObjectURL(url);
     showToast('✓ Exported JSON backup');
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        settings?: GlobalSettings;
+        weeklyFocus?: unknown;
+        allDays?: DayRecord[];
+        currentDay?: DayRecord;
+      };
+      if (parsed.settings?.targets && parsed.settings?.profile) {
+        saveSettings(parsed.settings);
+      }
+      if (Array.isArray(parsed.weeklyFocus) && parsed.weeklyFocus.length === 7) {
+        try {
+          localStorage.setItem('activeday_weekly_focus_v1', JSON.stringify(parsed.weeklyFocus));
+        } catch {
+          // ignore
+        }
+      }
+      const daysToImport = Array.isArray(parsed.allDays)
+        ? parsed.allDays
+        : parsed.currentDay
+          ? [parsed.currentDay]
+          : [];
+      const count = await importAllDays(daysToImport);
+      showToast(count > 0 ? `✓ Imported ${count} day${count === 1 ? '' : 's'}` : '✓ Imported settings');
+    } catch {
+      showToast('⚠ Invalid backup JSON file');
+    }
   };
 
   const todayStr = toDateInputValue(new Date());
@@ -212,7 +272,7 @@ export function App() {
       </aside>
 
       {/* Main Content Workspace */}
-      <main id="main" className="main-area">
+      <main id="main" className="main-area" style={{ opacity: ready ? 1 : 0.7, transition: 'opacity 150ms ease' }}>
         {/* Mobile Header */}
         <header className="mobile-topbar">
           <div className="brand">
@@ -281,11 +341,11 @@ export function App() {
               className="chip-btn"
               onClick={() =>
                 handleAddFood({
-                  meal: 'Breakfast',
+                  meal: 'Snack',
                   name: 'Whey protein',
                   calories: 120,
                   protein: 24,
-                  time: '',
+                  time: currentTimeValue(),
                 })
               }
             >
@@ -330,6 +390,7 @@ export function App() {
             calories={totals.calories}
             protein={totals.protein}
             minutes={totals.minutes}
+            burn={totals.burn}
             stepsToday={currentDay.stepsToday}
             targets={settings.targets}
             onAddSteps={handleAddSteps}
@@ -348,6 +409,7 @@ export function App() {
             onSaveSteps={handleSaveSteps}
             onSelectDate={setCurrentDate}
             onExportJson={handleExportJson}
+            onImportJson={handleImportJson}
             onResetCurrentDay={handleResetCurrentDay}
           />
         )}
@@ -357,6 +419,7 @@ export function App() {
             currentDate={currentDate}
             foods={currentDay.foods}
             onAddFood={handleAddFood}
+            onUpdateFood={handleUpdateFood}
             onRemoveFood={handleRemoveFood}
           />
         )}
@@ -365,6 +428,7 @@ export function App() {
           <ExerciseView
             exercises={currentDay.exercises}
             onAddExercise={handleAddExercise}
+            onUpdateExercise={handleUpdateExercise}
             onRemoveExercise={handleRemoveExercise}
           />
         )}

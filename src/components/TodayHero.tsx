@@ -5,6 +5,7 @@ interface TodayHeroProps {
   calories: number;
   protein: number;
   minutes: number;
+  burn: number;
   stepsToday: number;
   targets: Targets;
   onAddSteps: (delta: number) => void;
@@ -42,6 +43,7 @@ export function TodayHero({
   calories,
   protein,
   minutes,
+  burn,
   stepsToday,
   targets,
   onAddSteps,
@@ -117,7 +119,10 @@ export function TodayHero({
       <div className="progress-wrap">
         <div className="progress-head">
           <span>Calorie budget</span>
-          <strong>{left >= 0 ? `${formatNumber(left)} kcal left` : `${formatNumber(Math.abs(left))} kcal over`}</strong>
+          <strong>
+            {left >= 0 ? `${formatNumber(left)} kcal left` : `${formatNumber(Math.abs(left))} kcal over`}
+            {burn > 0 ? ` · ${formatNumber(burn)} burned` : ''}
+          </strong>
         </div>
         <div className="progress">
           <div className="bar" style={{ width: `${pct}%` }} />

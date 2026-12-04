@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import type { FoodEntry, MealType } from '../types';
-import { formatNumber, prettyDateLabel } from '../utils/format';
+import { currentTimeValue, formatNumber, prettyDateLabel } from '../utils/format';
 
 interface DietViewProps {
   currentDate: string;
   foods: FoodEntry[];
   onAddFood: (entry: Omit<FoodEntry, 'id'>) => void;
+  onUpdateFood: (entry: FoodEntry) => void;
   onRemoveFood: (id: string) => void;
 }
 
-const MEAL_TYPES: MealType[] = ['Breakfast', 'Lunch', 'Dinner'];
+const MEAL_TYPES: MealType[] = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 
 const FOOD_PRESETS = [
   { label: '+ Whey scoop (120 kcal · 24g)', name: 'Whey protein', calories: 120, protein: 24 },
@@ -18,12 +19,14 @@ const FOOD_PRESETS = [
   { label: '+ Oats & curd (320 kcal · 18g)', name: 'Oats + curd', calories: 320, protein: 18 },
 ];
 
-export function DietView({ currentDate, foods, onAddFood, onRemoveFood }: DietViewProps) {
+export function DietView({ currentDate, foods, onAddFood, onUpdateFood, onRemoveFood }: DietViewProps) {
   const [selectedMeal, setSelectedMeal] = useState<MealType>('Breakfast');
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
   const [time, setTime] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<FoodEntry | null>(null);
 
   const totalCalories = foods.reduce((sum, f) => sum + Number(f.calories || 0), 0);
   const totalProtein = foods.reduce((sum, f) => sum + Number(f.protein || 0), 0);
@@ -133,7 +136,7 @@ export function DietView({ currentDate, foods, onAddFood, onRemoveFood }: DietVi
                       name: preset.name,
                       calories: preset.calories,
                       protein: preset.protein,
-                      time: '',
+                      time: currentTimeValue(),
                     })
                   }
                 >
@@ -167,28 +170,117 @@ export function DietView({ currentDate, foods, onAddFood, onRemoveFood }: DietVi
               No meals logged for this day. Add your first meal or tap a quick preset.
             </div>
           ) : (
-            foods.map((item) => (
-              <article key={item.id} className="item">
-                <div>
-                  <div className="inline" style={{ marginBottom: '0.35rem' }}>
-                    <span className="pill">{item.meal}</span>
-                    <span className="pill">{item.time || dateLabel}</span>
+            foods.map((item) =>
+              editingId === item.id && editDraft ? (
+                <article key={item.id} className="item" style={{ gridTemplateColumns: '1fr' }}>
+                  <div className="form-grid">
+                    <div>
+                      <label htmlFor={`editFoodName-${item.id}`}>Food</label>
+                      <input
+                        id={`editFoodName-${item.id}`}
+                        type="text"
+                        value={editDraft.name}
+                        onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`editFoodMeal-${item.id}`}>Meal</label>
+                      <select
+                        id={`editFoodMeal-${item.id}`}
+                        value={editDraft.meal}
+                        onChange={(e) => setEditDraft({ ...editDraft, meal: e.target.value as MealType })}
+                      >
+                        {MEAL_TYPES.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={`editFoodCal-${item.id}`}>Calories</label>
+                      <input
+                        id={`editFoodCal-${item.id}`}
+                        type="number"
+                        min={0}
+                        value={editDraft.calories}
+                        onChange={(e) => setEditDraft({ ...editDraft, calories: Math.max(0, Number(e.target.value || 0)) })}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`editFoodProt-${item.id}`}>Protein (g)</label>
+                      <input
+                        id={`editFoodProt-${item.id}`}
+                        type="number"
+                        min={0}
+                        value={editDraft.protein}
+                        onChange={(e) => setEditDraft({ ...editDraft, protein: Math.max(0, Number(e.target.value || 0)) })}
+                      />
+                    </div>
                   </div>
-                  <h4>{item.name}</h4>
-                  <p>
-                    {formatNumber(item.calories)} kcal · {formatNumber(item.protein)} g protein
-                  </p>
-                </div>
-                <button
-                  className="btn btn-danger"
-                  style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
-                  type="button"
-                  onClick={() => onRemoveFood(item.id)}
-                >
-                  Delete
-                </button>
-              </article>
-            ))
+                  <div className="actions" style={{ marginTop: '0.5rem' }}>
+                    <button
+                      className="btn btn-primary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        if (!editDraft.name.trim()) return;
+                        onUpdateFood({ ...editDraft, name: editDraft.name.trim() });
+                        setEditingId(null);
+                        setEditDraft(null);
+                      }}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditDraft(null);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </article>
+              ) : (
+                <article key={item.id} className="item">
+                  <div>
+                    <div className="inline" style={{ marginBottom: '0.35rem' }}>
+                      <span className="pill">{item.meal}</span>
+                      <span className="pill">{item.time || dateLabel}</span>
+                    </div>
+                    <h4>{item.name}</h4>
+                    <p>
+                      {formatNumber(item.calories)} kcal · {formatNumber(item.protein)} g protein
+                    </p>
+                  </div>
+                  <div className="inline">
+                    <button
+                      className="btn btn-secondary"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => {
+                        setEditingId(item.id);
+                        setEditDraft(item);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-danger"
+                      style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.8rem' }}
+                      type="button"
+                      onClick={() => onRemoveFood(item.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              )
+            )
           )}
         </div>
       </article>

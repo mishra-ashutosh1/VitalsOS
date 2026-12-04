@@ -11,6 +11,7 @@ interface DashboardViewProps {
   onSaveSteps: (steps: number) => void;
   onSelectDate: (date: string) => void;
   onExportJson: () => void;
+  onImportJson: (file: File) => void;
   onResetCurrentDay: () => void;
 }
 
@@ -29,6 +30,7 @@ export function DashboardView({
   onSaveSteps,
   onSelectDate,
   onExportJson,
+  onImportJson,
   onResetCurrentDay,
 }: DashboardViewProps) {
   const [profile, setProfile] = useState(settings.profile);
@@ -36,6 +38,7 @@ export function DashboardView({
   const [stepsInput, setStepsInput] = useState(currentDay.stepsToday ? String(currentDay.stepsToday) : '');
   const [savedBanner, setSavedBanner] = useState('');
   const bannerTimerRef = useRef<number | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -84,6 +87,7 @@ export function DashboardView({
   }, [allDays]);
 
   const todayExerciseMinutes = currentDay.exercises.reduce((a, x) => a + Number(x.minutes || 0), 0);
+  const todayExerciseBurn = currentDay.exercises.reduce((a, x) => a + Number(x.burn || 0), 0);
 
   const sortedHistory = useMemo(
     () => [...allDays].sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -152,7 +156,9 @@ export function DashboardView({
         <article className="card">
           <h3>Exercise minutes</h3>
           <p className="metric">{formatNumber(todayExerciseMinutes)}m</p>
-          <p className="meta">Total minutes today</p>
+          <p className="meta">
+            {todayExerciseBurn > 0 ? `${formatNumber(todayExerciseBurn)} kcal burned today` : 'Total minutes today'}
+          </p>
         </article>
       </div>
 
@@ -287,6 +293,25 @@ export function DashboardView({
             <button className="btn btn-secondary" type="button" onClick={onExportJson}>
               Export JSON
             </button>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+            >
+              Import JSON
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Import JSON backup"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onImportJson(file);
+                e.target.value = '';
+              }}
+            />
             <button className="btn btn-danger" type="button" onClick={onResetCurrentDay}>
               Reset day
             </button>

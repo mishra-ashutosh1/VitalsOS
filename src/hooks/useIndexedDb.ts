@@ -171,12 +171,43 @@ export function useIndexedDb(currentDate: string) {
     }
   }, []);
 
+  const importAllDays = useCallback(async (days: DayRecord[]) => {
+    const valid = days
+      .filter((d) => d && typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+      .map((d) => ({
+        date: d.date,
+        stepsToday: Math.max(0, Number(d.stepsToday || 0)),
+        foods: Array.isArray(d.foods) ? d.foods : [],
+        exercises: Array.isArray(d.exercises) ? d.exercises : [],
+      }));
+    if (valid.length === 0) return 0;
+
+    setDaysByDate((prev) => {
+      const next = { ...prev };
+      for (const rec of valid) next[rec.date] = rec;
+      return next;
+    });
+
+    const database = dbRef.current;
+    if (database) {
+      await new Promise<void>((resolve, reject) => {
+        const tx = database.transaction(STORE_DAYS, 'readwrite');
+        const store = tx.objectStore(STORE_DAYS);
+        for (const rec of valid) store.put(rec);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    return valid.length;
+  }, []);
+
   return {
     ready,
     settings,
     saveSettings,
     currentDay,
     saveDay,
+    importAllDays,
     allDays,
   };
 }
