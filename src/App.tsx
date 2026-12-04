@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
 import { DietView } from './components/DietView';
 import { ExerciseView } from './components/ExerciseView';
@@ -20,6 +20,14 @@ export function App() {
 
   const { settings, saveSettings, currentDay, saveDay, allDays } = useIndexedDb(currentDate);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
     if (toastTimerRef.current !== null) {
@@ -38,17 +46,26 @@ export function App() {
     return { calories, protein, minutes };
   }, [currentDay]);
 
+  const persistDay = (nextDay: typeof currentDay, toastMsg?: string) => {
+    saveDay(nextDay).catch(() => {
+      showToast('⚠ Could not save to local storage');
+    });
+    if (toastMsg) showToast(toastMsg);
+  };
+
   const handleAddFood = (entry: Omit<FoodEntry, 'id'>) => {
     const nextFood: FoodEntry = { ...entry, id: createId('food') };
-    saveDay({
-      ...currentDay,
-      foods: [nextFood, ...currentDay.foods],
-    });
-    showToast(`✓ Added ${entry.name} (+${entry.calories} kcal)`);
+    persistDay(
+      {
+        ...currentDay,
+        foods: [nextFood, ...currentDay.foods],
+      },
+      `✓ Added ${entry.name} (+${entry.calories} kcal)`
+    );
   };
 
   const handleRemoveFood = (id: string) => {
-    saveDay({
+    persistDay({
       ...currentDay,
       foods: currentDay.foods.filter((f) => f.id !== id),
     });
@@ -56,26 +73,31 @@ export function App() {
 
   const handleAddExercise = (entry: Omit<ExerciseEntry, 'id'>) => {
     const nextExercise: ExerciseEntry = { ...entry, id: createId('ex') };
-    saveDay({
-      ...currentDay,
-      exercises: [nextExercise, ...currentDay.exercises],
-    });
-    showToast(`✓ Logged ${entry.name} (${entry.minutes}m)`);
+    persistDay(
+      {
+        ...currentDay,
+        exercises: [nextExercise, ...currentDay.exercises],
+      },
+      `✓ Logged ${entry.name} (${entry.minutes}m)`
+    );
   };
 
   const handleRemoveExercise = (id: string) => {
-    saveDay({
+    persistDay({
       ...currentDay,
       exercises: currentDay.exercises.filter((x) => x.id !== id),
     });
   };
 
   const handleSaveSteps = (steps: number) => {
-    saveDay({
-      ...currentDay,
-      stepsToday: Math.max(0, steps),
-    });
-    showToast(`✓ Steps updated (${Math.max(0, steps).toLocaleString()})`);
+    const normalized = Math.max(0, steps);
+    persistDay(
+      {
+        ...currentDay,
+        stepsToday: normalized,
+      },
+      `✓ Steps updated (${normalized.toLocaleString()})`
+    );
   };
 
   const handleAddSteps = (delta: number) => {
@@ -85,13 +107,15 @@ export function App() {
 
   const handleResetCurrentDay = () => {
     if (!window.confirm('Reset all tracked food, exercise, and steps for this day?')) return;
-    saveDay({
-      date: currentDate,
-      stepsToday: 0,
-      foods: [],
-      exercises: [],
-    });
-    showToast('Day cleared');
+    persistDay(
+      {
+        date: currentDate,
+        stepsToday: 0,
+        foods: [],
+        exercises: [],
+      },
+      'Day cleared'
+    );
   };
 
   const handleExportJson = () => {
@@ -106,7 +130,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `activeday-backup-${currentDate}.json`;
+    a.download = `vitalsos-backup-${currentDate}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('✓ Exported JSON backup');
@@ -140,6 +164,7 @@ export function App() {
             <button
               type="button"
               className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              aria-current={activeView === 'dashboard' ? 'page' : undefined}
               onClick={() => setActiveView('dashboard')}
             >
               <span>Overview</span>
@@ -148,6 +173,7 @@ export function App() {
             <button
               type="button"
               className={`nav-item ${activeView === 'diet' ? 'active' : ''}`}
+              aria-current={activeView === 'diet' ? 'page' : undefined}
               onClick={() => setActiveView('diet')}
             >
               <span>Diet &amp; Macros</span>
@@ -156,6 +182,7 @@ export function App() {
             <button
               type="button"
               className={`nav-item ${activeView === 'exercise' ? 'active' : ''}`}
+              aria-current={activeView === 'exercise' ? 'page' : undefined}
               onClick={() => setActiveView('exercise')}
             >
               <span>Workouts</span>
@@ -358,6 +385,7 @@ export function App() {
         <button
           type="button"
           className={`tab-btn ${activeView === 'dashboard' ? 'active' : ''}`}
+          aria-current={activeView === 'dashboard' ? 'page' : undefined}
           onClick={() => setActiveView('dashboard')}
         >
           Overview
@@ -365,6 +393,7 @@ export function App() {
         <button
           type="button"
           className={`tab-btn ${activeView === 'diet' ? 'active' : ''}`}
+          aria-current={activeView === 'diet' ? 'page' : undefined}
           onClick={() => setActiveView('diet')}
         >
           Diet ({currentDay.foods.length})
@@ -372,13 +401,18 @@ export function App() {
         <button
           type="button"
           className={`tab-btn ${activeView === 'exercise' ? 'active' : ''}`}
+          aria-current={activeView === 'exercise' ? 'page' : undefined}
           onClick={() => setActiveView('exercise')}
         >
           Workouts ({currentDay.exercises.length})
         </button>
       </nav>
 
-      {toast && <div className="floating-toast">{toast}</div>}
+      {toast && (
+        <div className="floating-toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
 
       <QuickAddModal
         open={quickAddOpen}

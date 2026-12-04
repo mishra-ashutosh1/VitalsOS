@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DayRecord, GlobalSettings } from '../types';
 import { formatNumber, prettyDateLabel, toDateInputValue } from '../utils/format';
 
@@ -35,6 +35,26 @@ export function DashboardView({
   const [targets, setTargets] = useState(settings.targets);
   const [stepsInput, setStepsInput] = useState(currentDay.stepsToday ? String(currentDay.stepsToday) : '');
   const [savedBanner, setSavedBanner] = useState('');
+  const bannerTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null) {
+        window.clearTimeout(bannerTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showBanner = (msg: string) => {
+    setSavedBanner(msg);
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    bannerTimerRef.current = window.setTimeout(() => {
+      setSavedBanner('');
+      bannerTimerRef.current = null;
+    }, 2400);
+  };
 
   useEffect(() => {
     setProfile(settings.profile);
@@ -92,9 +112,15 @@ export function DashboardView({
   const maxBarCal = Math.max(targets.calories, ...last7DaysBars.map((b) => b.calories), 1);
 
   const handleSaveSettings = () => {
-    onSaveSettings({ profile, targets });
-    setSavedBanner('Saved globally');
-    setTimeout(() => setSavedBanner(''), 2500);
+    const clampedTargets = {
+      calories: Math.min(5000, Math.max(1000, Number(targets.calories || 1900))),
+      protein: Math.min(300, Math.max(30, Number(targets.protein || 140))),
+      steps: Math.min(30000, Math.max(1000, Number(targets.steps || 6000))),
+      minutes: Math.min(240, Math.max(10, Number(targets.minutes || 60))),
+    };
+    setTargets(clampedTargets);
+    onSaveSettings({ profile, targets: clampedTargets });
+    showBanner('Saved globally');
   };
 
   return (
@@ -157,8 +183,7 @@ export function DashboardView({
                   setProfile(nextProfile);
                   setTargets(nextTargets);
                   onSaveSettings({ profile: nextProfile, targets: nextTargets });
-                  setSavedBanner(`Applied ${preset.goalType}`);
-                  setTimeout(() => setSavedBanner(''), 2200);
+                  showBanner(`Applied ${preset.goalType}`);
                 }}
               >
                 {preset.label}
@@ -274,6 +299,7 @@ export function DashboardView({
             <div className="inline" style={{ marginTop: '0.75rem' }}>
               <input
                 id="stepsInput"
+                aria-label="Today's steps"
                 type="number"
                 min={0}
                 step={100}
@@ -285,7 +311,11 @@ export function DashboardView({
               <button
                 className="btn btn-primary"
                 type="button"
-                onClick={() => onSaveSteps(Number(stepsInput || 0))}
+                onClick={() => {
+                  const val = Math.max(0, Number(stepsInput || 0));
+                  setStepsInput(val ? String(val) : '');
+                  onSaveSteps(val);
+                }}
               >
                 Save steps
               </button>

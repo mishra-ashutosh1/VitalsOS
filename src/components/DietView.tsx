@@ -62,6 +62,7 @@ export function DietView({ currentDate, foods, onAddFood, onRemoveFood }: DietVi
                 key={meal}
                 type="button"
                 className={selectedMeal === meal ? 'active' : ''}
+                aria-pressed={selectedMeal === meal}
                 onClick={() => setSelectedMeal(meal)}
               >
                 {meal}

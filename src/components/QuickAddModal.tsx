@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ExerciseEntry, FoodEntry } from '../types';
 
 interface QuickAddModalProps {
@@ -14,13 +14,20 @@ export function QuickAddModal({
   onQuickAddFood,
   onQuickAddExercise,
 }: QuickAddModalProps) {
+  const firstButtonRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    firstButtonRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      prevFocused?.focus?.();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -43,6 +50,7 @@ export function QuickAddModal({
         </div>
         <div className="stack">
           <button
+            ref={firstButtonRef}
             className="btn btn-primary"
             type="button"
             onClick={() => {
@@ -66,7 +74,7 @@ export function QuickAddModal({
                 type: 'Strength',
                 name: 'Morning gym',
                 minutes: 60,
-                burn: 0,
+                burn: 320,
                 intensity: 'Moderate',
               });
               onClose();
@@ -82,7 +90,7 @@ export function QuickAddModal({
                 type: 'Walk',
                 name: 'Brisk walk',
                 minutes: 30,
-                burn: 0,
+                burn: 140,
                 intensity: 'Moderate',
               });
               onClose();

@@ -57,6 +57,7 @@ export function ExerciseView({ exercises, onAddExercise, onRemoveExercise }: Exe
                 key={type}
                 type="button"
                 className={selectedWorkout === type ? 'active' : ''}
+                aria-pressed={selectedWorkout === type}
                 onClick={() => setSelectedWorkout(type)}
               >
                 {type}
