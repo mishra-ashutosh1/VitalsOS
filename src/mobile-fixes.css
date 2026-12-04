@@ -1,0 +1,30 @@
+/* Mobile layout fixes: loaded after index.css so these rules take precedence */
+
+/* Weekly focus: fit 7 chips on small phones without clipping labels */
+.day-chip {
+  padding: 0.5rem 0.15rem;
+  min-width: 0;
+  overflow: hidden;
+}
+.day-chip strong {
+  font-size: clamp(0.6rem, 2.7vw, 0.8rem);
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 400px) {
+  .week-grid { gap: 0.3rem; }
+  .day-chip { font-size: 0.68rem; }
+}
+
+/* Keep content clear of the fixed bottom tab bar (incl. safe-area inset) */
+.main-area {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+.mobile-tabs {
+  bottom: calc(0.7rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 960px) {
+  .main-area { padding-bottom: 0; }
+}
