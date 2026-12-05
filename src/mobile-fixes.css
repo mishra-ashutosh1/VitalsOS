@@ -1,30 +1,38 @@
-/* Mobile layout fixes: loaded after index.css so these rules take precedence */
-
-/* Weekly focus: fit 7 chips on small phones without clipping labels */
-.day-chip {
-  padding: 0.5rem 0.15rem;
-  min-width: 0;
-  overflow: hidden;
+/* Theme and responsive overrides, loaded after index.css. */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --color-on-primary: #fff;
 }
-.day-chip strong {
-  font-size: clamp(0.6rem, 2.7vw, 0.8rem);
-  white-space: nowrap;
-  letter-spacing: -0.02em;
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-on-primary: #111110;
+}
+
+.btn-primary, .chip-btn.active { color: var(--color-on-primary); }
+
+.hero-grid > *, .two-col > *, .ring-tile, .ring-info { min-width: 0; }
+.ring-info { overflow-wrap: anywhere; }
+
+@media (max-width: 959px) {
+  .day-chip { padding: 0.5rem 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+  .day-chip strong { font-size: clamp(0.65rem, 2.7vw, 0.8rem); }
+  .main-area { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .mobile-tabs { bottom: calc(0.7rem + env(safe-area-inset-bottom)); }
+  .floating-toast { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 400px) {
   .week-grid { gap: 0.3rem; }
   .day-chip { font-size: 0.68rem; }
-}
-
-/* Keep content clear of the fixed bottom tab bar (incl. safe-area inset) */
-.main-area {
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-}
-.mobile-tabs {
-  bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  .ring-tile { flex-direction: column; align-items: flex-start; }
 }
 
 @media (min-width: 960px) {
-  .main-area { padding-bottom: 0; }
+  .hero-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .two-col { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); }
+}
+
+@media (min-width: 960px) and (max-width: 1199px) {
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
